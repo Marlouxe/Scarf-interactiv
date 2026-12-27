@@ -2,7 +2,7 @@
   const $ = (id) => document.getElementById(id);
   const { genererPatron, TECHNIQUES, techniquesDe, materiel } = Patron;
   const SDK = "https://www.gstatic.com/firebasejs/13.5.1/";
-  const CLE = "tricot-lola", CLE_FIREBASE = "tricot-lola-firebase";
+  const CLE = "tricot-lola-2", DEBUT = { note: "Bonne chance mon bebe !" }, CLE_FIREBASE = "tricot-lola-firebase";
   let patron, vue = 0, sauvegarde, tricote = false, seance = 0, tic = 0, depuisEnvoi = 0;
 
   /* ---------- Firebase ---------- */
@@ -29,12 +29,17 @@ service cloud.firestore {
   }
   function statut(s, e) { if (e) console.warn("Firebase :", e.message || e); }
 
-  // Le bloc Firebase est retenu par ce navigateur (ou par le petit serveur, s'il tourne).
-  let config = null;
-  try { config = JSON.parse(localStorage.getItem(CLE_FIREBASE)); } catch {}
+  function lireBloc(texte) {
+    const c = {};
+    for (const m of (texte || "").matchAll(/["']?(apiKey|authDomain|projectId|storageBucket|messagingSenderId|appId)["']?\s*:\s*["']([^"']+)["']/g)) c[m[1]] = m[2];
+    return c.apiKey && c.projectId ? c : null;
+  }
+  // D'abord firebase.js (commun à tous les appareils), sinon le bloc retenu par ce navigateur.
+  let config = lireBloc(window.BLOC_FIREBASE);
+  if (!config) try { config = JSON.parse(localStorage.getItem(CLE_FIREBASE)); } catch {}
   if (!config && location.hostname === "localhost") config = await fetch("/config").then((r) => r.json()).catch(() => null);
   sauvegarde = Sauvegarde.creerSauvegarde({
-    local: { lire: () => { try { return JSON.parse(localStorage.getItem(CLE)); } catch { return null; } }, ecrire: (d) => localStorage.setItem(CLE, JSON.stringify(d)) },
+    local: { lire: () => { try { return JSON.parse(localStorage.getItem(CLE)) || DEBUT; } catch { return DEBUT; } }, ecrire: (d) => localStorage.setItem(CLE, JSON.stringify(d)) },
     distant: config && brancher(config), moi: crypto.randomUUID(),
     surStatut: statut, surChangement: () => { if (patron) { preparer(); } },
   });
@@ -184,9 +189,8 @@ service cloud.firestore {
   $("copier").onclick = () => navigator.clipboard.writeText(regles).then(() => ($("copier").textContent = "Règles copiées"));
   $("firebase").querySelector("form").onsubmit = async (ev) => {
     ev.preventDefault();
-    const c = {};
-    for (const m of ev.target.config.value.matchAll(/["']?(apiKey|authDomain|projectId|storageBucket|messagingSenderId|appId)["']?\s*:\s*["']([^"']+)["']/g)) c[m[1]] = m[2];
-    if (!c.apiKey || !c.projectId) return ($("firebaseErreur").textContent = "Je ne trouve pas apiKey et projectId. Copie bien tout le bloc firebaseConfig.");
+    const c = lireBloc(ev.target.config.value);
+    if (!c) return ($("firebaseErreur").textContent = "Je ne trouve pas apiKey et projectId. Copie bien tout le bloc firebaseConfig.");
     try { localStorage.setItem(CLE_FIREBASE, JSON.stringify(c)); }
     catch { return ($("firebaseErreur").textContent = "Ce navigateur refuse d'enregistrer. Essaie hors navigation privée."); }
     compter(); location.reload();
