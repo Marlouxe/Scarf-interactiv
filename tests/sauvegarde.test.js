@@ -1,5 +1,5 @@
 const test = require("node:test"), a = require("node:assert");
-const { creerSauvegarde } = require("../site/sauvegarde.js");
+const { creerSauvegarde } = require("../sauvegarde.js");
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 function monter(loc, extra = {}) {
   const x = { loc, ecrits: [], statuts: [], vus: [] };
@@ -33,4 +33,8 @@ test("si Firebase refuse, tout reste sur l'ordinateur", async () => {
 test("prévient quand Firebase ne répond pas, puis se rétablit", async () => {
   const x = monter({ taille: "S", fait: 3, maj: 5 }); await pause(50); a.equal(x.statuts.at(-1), "erreur");
   x.recoit(null); await pause(60); a.equal(x.statuts.at(-1), "ok"); a.equal(x.ecrits[0].fait, 3);
+});
+test("la note est gardée et envoyée, et une vieille fiche sans note marche", async () => {
+  const x = monter({ taille: "S", fait: 2, maj: 5 }); a.equal(x.s.lire().note, ""); x.recoit(null);
+  x.s.changer({ note: "reprendre au rang 3" }); await pause(20); a.equal(x.loc.note, "reprendre au rang 3"); a.equal(x.ecrits.at(-1).note, "reprendre au rang 3");
 });

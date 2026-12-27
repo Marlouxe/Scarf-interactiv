@@ -35,23 +35,26 @@
     </article>
 
     <aside aria-label="Chrono et compteurs">
+      <div class="bloc">
       <button id="chrono">
         <span class="nom">Temps sur ce projet</span>
         <span class="temps" id="total">0:00:00</span>
         <span class="sous"><span id="etatChrono">En pause</span>, <span id="seance">0:00:00</span> cette fois-ci</span>
       </button>
+      <div class="petits"><button id="moins10">−10 s</button><button id="plus10">+10 s</button><button id="chronoZero" class="zero">Remettre à 0</button></div>
+      </div>
       <div class="compteurs">
         <div class="compteur">
           <button class="plus" id="rangPlus"><span class="nom">Rangs</span><span class="chiffre" id="rangs">0</span><span class="sous" id="rangsSur"></span></button>
-          <div class="petits"><button id="rangMoins" aria-label="Enlever un rang">−1</button></div>
+          <div class="petits"><button id="rangMoins" aria-label="Enlever un rang">−1</button><button id="rangZero" class="zero">Remettre à 0</button></div>
         </div>
         <div class="compteur">
           <button class="plus" id="maillePlus"><span class="nom">Mailles</span><span class="chiffre" id="mailles">0</span><span class="sous" id="maillesSur"></span></button>
           <div class="petits"><button id="mailleMoins" aria-label="Enlever une maille">−1</button><button id="mailleZero">Remettre à 0</button></div>
         </div>
       </div>
+      <label class="note-perso">Note <textarea id="note" rows="2" placeholder="Où tu t'es arrêtée, une idée, un rang à vérifier…"></textarea></label>
       <div class="pied">
-        <button id="statut">Sauvegarde…</button>
         <button id="ouvrirReglages">Réglages</button>
         <button id="quitter">Accueil</button>
       </div>
@@ -80,6 +83,7 @@
     <label>Rangs déjà tricotés <input name="fait" type="number" min="0" required></label>
     <label>Mailles au plus large <input name="largeur" type="number" min="30" max="70" required></label>
     <p>Le patron prévoit 45 mailles. Si ton écharpe mesure 25 cm de large avant ou après, mets ton nombre de mailles : tous les rangs suivants se recalculent.</p>
+    <button type="button" id="ouvrirFirebase" class="lien">Brancher ou changer Firebase</button>
     <div class="actions"><button type="button" class="fermer">Annuler</button><button class="principal">Enregistrer</button></div>
   </form>
 </dialog>

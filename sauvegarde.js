@@ -1,6 +1,6 @@
 // La progression est gardée sur cet ordinateur ET dans Firebase. La plus récente gagne.
 (function (root) {
-  const CHAMPS = { taille: "", largeur: 45, fait: 0, mailles: 0, secondes: 0, maj: 0 };
+  const CHAMPS = { taille: "", largeur: 45, fait: 0, mailles: 0, secondes: 0, note: "", maj: 0 };
   const propre = (o) => Object.fromEntries(Object.keys(CHAMPS).map((k) => [k, typeof o?.[k] === typeof CHAMPS[k] ? o[k] : CHAMPS[k]]));
 
   // distant : { ecouter(surDonnees, surErreur), ecrire(donnees) } ou null

@@ -1,6 +1,6 @@
 // Petit serveur privé : il ne répond qu'à cet ordinateur.
 const http = require("http"), fs = require("fs"), path = require("path");
-const PORT = Number(process.env.PORT) || 5178, SITE = path.join(__dirname, "site");
+const PORT = Number(process.env.PORT) || 5178, SITE = __dirname;
 const CONFIG = process.env.CONFIG_FIREBASE || path.join(__dirname, "firebase-config.json");
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml" };
 const hotes = [`localhost:${PORT}`, `127.0.0.1:${PORT}`];
@@ -25,8 +25,9 @@ http.createServer((req, res) => {
     return;
   }
   let nom; try { nom = decodeURIComponent(url); } catch { return repondre(400, "text/plain", "?"); }
-  const f = path.join(SITE, nom === "/" ? "index.html" : nom);
-  if (!f.startsWith(SITE + path.sep) || !fs.existsSync(f) || !fs.statSync(f).isFile()) return repondre(404, "text/plain", "Introuvable");
+  if (nom === "/") nom = "/index.html";
+  const f = path.join(SITE, nom);
+  if (!/^\/[\w-]+\.(html|js|css|svg)$/.test(nom) || !fs.existsSync(f) || !fs.statSync(f).isFile()) return repondre(404, "text/plain", "Introuvable");
   repondre(200, TYPES[path.extname(f)] || "application/octet-stream", fs.readFileSync(f));
 }).on("error", (e) => { console.log(e.code === "EADDRINUSE" ? "Le site est deja ouvert." : e.message); process.exit(e.code === "EADDRINUSE" ? 0 : 1); })
   .listen(PORT, "127.0.0.1", () => console.log(`Le tricot de Lola : http://localhost:${PORT}\nGarde cette fenetre ouverte pendant que tu tricotes.`));

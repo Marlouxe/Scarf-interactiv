@@ -94,6 +94,21 @@
     pelote: { nom: "Changer de pelote", v: "iPmQJRot3GA", par: "Phildar", txt: "Change de fil quand il te reste 3 mailles sur l'aiguille : les bouts se cacheront ensuite dans la bordure i-cord." },
   };
 
+  // Quantités du patron (S 150-200 g, M 200-250 g, L 250-350 g), arrondies au plus large.
+  const LAINE = {
+    S: "4 pelotes de 50 g, ou 2 de 100 g (400 à 500 m)",
+    M: "5 pelotes de 50 g, ou 3 de 100 g (500 à 625 m)",
+    L: "6 à 7 pelotes de 50 g, ou 4 de 100 g (660 à 750 m)",
+  };
+  const materiel = (taille) => [
+    `De la laine qui se tricote en 5 mm : ${LAINE[taille]}`,
+    "Des aiguilles droites de 5 mm",
+    "Un grand marqueur de mailles ou un bout de laine lisse, pour garder 3 mailles en attente",
+    "Une aiguille à laine, pour coudre la capuche et rentrer les fils",
+    "Des ciseaux",
+    "Un mètre ruban, pour vérifier les 25 cm de large",
+  ];
+
   function techniquesDe(e) {
     if (e.genre === "finition") return e.techs;
     const vus = new Set(e.gestes.map((g) => g.k));
@@ -104,6 +119,6 @@
     return ordre;
   }
 
-  const api = { genererPatron, TECHNIQUES, techniquesDe };
+  const api = { genererPatron, TECHNIQUES, techniquesDe, materiel };
   if (typeof module !== "undefined") module.exports = api; else root.Patron = api;
 })(this);

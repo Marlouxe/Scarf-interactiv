@@ -1,8 +1,8 @@
 (async function () {
   const $ = (id) => document.getElementById(id);
-  const { genererPatron, TECHNIQUES, techniquesDe } = Patron;
+  const { genererPatron, TECHNIQUES, techniquesDe, materiel } = Patron;
   const SDK = "https://www.gstatic.com/firebasejs/13.5.1/";
-  const CLE = "tricot-lola";
+  const CLE = "tricot-lola", CLE_FIREBASE = "tricot-lola-firebase";
   let patron, vue = 0, sauvegarde, tricote = false, seance = 0, tic = 0, depuisEnvoi = 0;
 
   /* ---------- Firebase ---------- */
@@ -27,10 +27,12 @@ service cloud.firestore {
       ecrire: (d) => fiche.then(({ f, ref }) => f.setDoc(ref, d)),
     };
   }
-  const STATUTS = { local: "Sauvé ici, Firebase à brancher", envoi: "Sauvegarde…", ok: "Sauvé dans Firebase", erreur: "Firebase injoignable, sauvé ici" };
-  function statut(s, e) { $("statut").dataset.s = s; $("statut").textContent = STATUTS[s]; if (e) console.warn("Firebase :", e.message || e); }
+  function statut(s, e) { if (e) console.warn("Firebase :", e.message || e); }
 
-  const config = await fetch("/config").then((r) => r.json()).catch(() => null);
+  // Le bloc Firebase est retenu par ce navigateur (ou par le petit serveur, s'il tourne).
+  let config = null;
+  try { config = JSON.parse(localStorage.getItem(CLE_FIREBASE)); } catch {}
+  if (!config && location.hostname === "localhost") config = await fetch("/config").then((r) => r.json()).catch(() => null);
   sauvegarde = Sauvegarde.creerSauvegarde({
     local: { lire: () => { try { return JSON.parse(localStorage.getItem(CLE)); } catch { return null; } }, ecrire: (d) => localStorage.setItem(CLE, JSON.stringify(d)) },
     distant: config && brancher(config), moi: crypto.randomUUID(),
@@ -52,7 +54,8 @@ service cloud.firestore {
     document.querySelector(".tricote").style.width = p + "%";
     const barre = document.querySelector(".piste"); barre.setAttribute("aria-valuenow", p.toFixed(1)); barre.setAttribute("aria-valuetext", txt);
     $("rangs").textContent = Math.min(f, patron.rangs); $("rangsSur").textContent = `sur ${patron.rangs}`;
-    $("rangPlus").disabled = f >= patron.rangs; $("rangMoins").disabled = f === 0;
+    $("rangPlus").disabled = f >= patron.rangs; $("rangMoins").disabled = $("rangZero").disabled = f === 0;
+    if (document.activeElement !== $("note")) $("note").value = e.note;
     $("mailles").textContent = e.mailles;
     const but = cour?.genre === "rang" ? cour.avant : 0;
     $("maillesSur").textContent = but ? `sur ${but} dans ce rang` : "";
@@ -73,7 +76,7 @@ service cloud.firestore {
     if (e.genre === "rang") {
       h += `<p class="lieu">${e.section}${e.foisTotal > 1 ? `, ${e.quoi} ${e.fois} sur ${e.foisTotal}` : ""}${e.motifTotal > 1 ? `, rang ${e.motif} sur ${e.motifTotal} du motif` : ""}</p>
         <div class="titre"><h2>Rang ${e.num}</h2><span class="cote ${e.cote}">Côté ${e.cote}</span></div>`;
-      if (e.num === 1) h += `<p class="prep"><b>Avant de commencer :</b> monte 6 mailles sur l'aiguille circulaire de 5 mm.</p>`;
+      if (e.num === 1) h += `<div class="prep"><b>Avant de commencer :</b><ul>${materiel(etat().taille).map((m) => `<li>${m}</li>`).join("")}</ul><p>Quand tu as tout, monte 6 mailles.</p></div>`;
       h += `<ol class="liste">${e.gestes.map((g) => `<li><b>${g.n}</b><span>${g.t}</span></li>`).join("")}</ol>`;
       const fin = e.type === "rabat" ? "Coupe le fil : il n'y a plus de mailles sur l'aiguille."
         : e.apres === e.avant ? `Tu as toujours ${e.apres} mailles à la fin du rang.`
@@ -112,6 +115,14 @@ service cloud.firestore {
   $("maillePlus").onclick = () => mailles(etat().mailles + 1);
   $("mailleMoins").onclick = () => mailles(etat().mailles - 1);
   $("mailleZero").onclick = () => mailles(0);
+  // Un premier clic demande confirmation, le second remet vraiment à 0.
+  function deuxClics(b, action) {
+    const texte = b.textContent; let t = null;
+    const annuler = () => { clearTimeout(t); t = null; b.textContent = texte; b.classList.remove("sur"); };
+    b.onclick = () => { if (t) { annuler(); action(); } else { b.textContent = "Sûre ?"; b.classList.add("sur"); t = setTimeout(annuler, 3000); } };
+  }
+  deuxClics($("rangZero"), () => allerA(0));
+  $("note").oninput = () => sauvegarde.changer({ note: $("note").value });
   const voir = (n) => { vue = n; afficherRang(); };
   $("avant").onclick = () => voir(vue - 1);
   $("apres").onclick = () => voir(vue + 1);
@@ -128,6 +139,13 @@ service cloud.firestore {
     sauvegarde.changer({ secondes: etat().secondes + d }, envoi);
     temps();
   }
+  function ajuster(d) {
+    compter();
+    seance = Math.max(0, seance + d); sauvegarde.changer({ secondes: Math.max(0, etat().secondes + d) }); temps();
+  }
+  $("plus10").onclick = () => ajuster(10);
+  $("moins10").onclick = () => ajuster(-10);
+  deuxClics($("chronoZero"), () => { compter(); seance = 0; sauvegarde.changer({ secondes: 0 }); temps(); });
   setInterval(compter, 1000);
   $("chrono").onclick = () => demarrer(!tricote);
   addEventListener("pagehide", () => { compter(); sauvegarde.envoyer(); });
@@ -162,14 +180,15 @@ service cloud.firestore {
     sauvegarde.changer({ taille, largeur, fait: n, mailles: inchange ? etat().mailles : 0 });
     preparer(); $("reglages").close();
   };
-  $("statut").onclick = () => { $("firebaseErreur").textContent = ""; $("firebase").showModal(); };
+  $("ouvrirFirebase").onclick = () => { $("reglages").close(); $("firebaseErreur").textContent = ""; $("firebase").showModal(); };
   $("copier").onclick = () => navigator.clipboard.writeText(regles).then(() => ($("copier").textContent = "Règles copiées"));
   $("firebase").querySelector("form").onsubmit = async (ev) => {
     ev.preventDefault();
     const c = {};
     for (const m of ev.target.config.value.matchAll(/["']?(apiKey|authDomain|projectId|storageBucket|messagingSenderId|appId)["']?\s*:\s*["']([^"']+)["']/g)) c[m[1]] = m[2];
     if (!c.apiKey || !c.projectId) return ($("firebaseErreur").textContent = "Je ne trouve pas apiKey et projectId. Copie bien tout le bloc firebaseConfig.");
-    const r = await fetch("/config", { method: "POST", body: JSON.stringify(c) }).catch(() => null);
-    if (r?.ok) { compter(); location.reload(); } else $("firebaseErreur").textContent = "Le réglage n'a pas pu être enregistré. Vérifie que la fenêtre noire est toujours ouverte.";
+    try { localStorage.setItem(CLE_FIREBASE, JSON.stringify(c)); }
+    catch { return ($("firebaseErreur").textContent = "Ce navigateur refuse d'enregistrer. Essaie hors navigation privée."); }
+    compter(); location.reload();
   };
 })();

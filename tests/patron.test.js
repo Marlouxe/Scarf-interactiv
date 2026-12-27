@@ -1,5 +1,5 @@
 const test = require("node:test"), a = require("node:assert");
-const { genererPatron, TECHNIQUES, techniquesDe } = require("../site/patron.js");
+const { genererPatron, TECHNIQUES, techniquesDe } = require("../patron.js");
 const CONSOMME = (e) => e.gestes.filter((g) => g.k !== "reprise").reduce((s, g) => s + g.n, 0);
 for (const [t, bloc, x] of [["S", 6, 1], ["M", 8, 2], ["L", 10, 3]]) for (const N of [45, 43, 48])
   test(`${t} ${N}`, () => {
