@@ -20,6 +20,7 @@ article :focus-visible,dialog :focus-visible{outline-color:var(--laine)}
 #accueil{min-height:100vh;display:flex;flex-direction:column;align-items:center;padding-top:20vh;gap:32px;text-align:center}
 #accueil h1{font:400 clamp(56px,8vw,108px)/1 var(--pixel);text-shadow:0 5px 0 var(--nuit)}
 .prenom{font:400 60px/1 var(--pixel);background:var(--laine);color:#fff;padding:20px 52px 24px;box-shadow:0 7px 0 #7c2b3b,0 -7px 0 var(--laine),7px 0 0 -0px var(--laine),-7px 0 0 0 var(--laine)}
+.prenoms{display:flex;flex-wrap:wrap;justify-content:center;gap:36px 44px}
 .prenom:hover{background:#c75468}
 .prenom:active{transform:translateY(5px)}
 

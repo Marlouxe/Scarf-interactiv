@@ -2,23 +2,27 @@
   const $ = (id) => document.getElementById(id);
   const { genererPatron, TECHNIQUES, techniquesDe, materiel } = Patron;
   const SDK = "https://www.gstatic.com/firebasejs/13.5.1/";
-  const CLE = "tricot-lola-2", DEBUT = { note: "Bonne chance mon bebe !" }, CLE_FIREBASE = "tricot-lola-firebase";
-  let patron, vue = 0, sauvegarde, tricote = false, seance = 0, tic = 0, depuisEnvoi = 0;
+  const PROFILS = [
+    { nom: "Lola", bouton: "lola", fiche: CLE_LOLA, cle: "tricot-lola-2" },
+    { nom: "Marilou", bouton: "marilou", fiche: CLE_MARILOU, cle: "tricot-marilou" },
+  ];
+  const DEBUT = { note: "Bonne chance mon bebe !" }, CLE_FIREBASE = "tricot-lola-firebase";
+  let patron, vue = 0, profil = null, sauvegarde, tricote = false, seance = 0, tic = 0, depuisEnvoi = 0;
 
   /* ---------- Firebase ---------- */
   const regles = `rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     match /tricot/{fiche} {
-      allow get, create, update: if fiche == '${CLE_LOLA}';
+      allow get, create, update: if fiche in [${PROFILS.map((p) => `'${p.fiche}'`).join(", ")}];
     }
   }
 }`;
   $("regles").textContent = regles;
 
-  function brancher(config) {
+  function brancher(config, nomFiche) {
     const fiche = Promise.all([import(SDK + "firebase-app.js"), import(SDK + "firebase-firestore.js")])
-      .then(([a, f]) => ({ f, ref: f.doc(f.getFirestore(a.initializeApp(config)), "tricot", CLE_LOLA) }));
+      .then(([a, f]) => ({ f, ref: f.doc(f.getFirestore(a.initializeApp(config)), "tricot", nomFiche) }));
     return {
       ecouter: (donnees, erreur) => fiche.then(({ f, ref }) => f.onSnapshot(ref, (s) => {
         if (!s.exists() && s.metadata.fromCache) return;      // hors ligne : on ne sait pas encore
@@ -38,12 +42,15 @@ service cloud.firestore {
   let config = lireBloc(window.BLOC_FIREBASE);
   if (!config) try { config = JSON.parse(localStorage.getItem(CLE_FIREBASE)); } catch {}
   if (!config && location.hostname === "localhost") config = await fetch("/config").then((r) => r.json()).catch(() => null);
-  sauvegarde = Sauvegarde.creerSauvegarde({
-    local: { lire: () => { try { return JSON.parse(localStorage.getItem(CLE)) || DEBUT; } catch { return DEBUT; } }, ecrire: (d) => localStorage.setItem(CLE, JSON.stringify(d)) },
-    distant: config && brancher(config), moi: crypto.randomUUID(),
-    surStatut: statut, surChangement: () => { if (patron) { preparer(); } },
-  });
-  addEventListener("storage", (e) => e.key === CLE && sauvegarde.adopterLocal());
+  // Chaque profil a sa propre fiche et sa propre mémoire : rien n'est partagé.
+  for (const p of PROFILS) {
+    p.sauvegarde = Sauvegarde.creerSauvegarde({
+      local: { lire: () => { try { return JSON.parse(localStorage.getItem(p.cle)) || DEBUT; } catch { return DEBUT; } }, ecrire: (d) => localStorage.setItem(p.cle, JSON.stringify(d)) },
+      distant: config && brancher(config, p.fiche), moi: crypto.randomUUID(),
+      surStatut: statut, surChangement: () => { if (profil === p) preparer(); },
+    });
+    addEventListener("storage", (e) => e.key === p.cle && p.sauvegarde.adopterLocal());
+  }
 
   /* ---------- Affichage ---------- */
   const etat = () => sauvegarde.lire();
@@ -77,7 +84,7 @@ service cloud.firestore {
   function afficherRang() {
     const e = patron.etapes[vue], f = fait(), ici = vue === f, tout = f >= patron.etapes.length;
     let h = "";
-    if (tout && vue === patron.etapes.length - 1) h += `<p class="prep"><b>Ta Sophie Hood est terminée. Bravo Lola !</b></p>`;
+    if (tout && vue === patron.etapes.length - 1) h += `<p class="prep"><b>Ta Sophie Hood est terminée. Bravo ${profil.nom} !</b></p>`;
     if (e.genre === "rang") {
       h += `<p class="lieu">${e.section}${e.foisTotal > 1 ? `, ${e.quoi} ${e.fois} sur ${e.foisTotal}` : ""}${e.motifTotal > 1 ? `, rang ${e.motif} sur ${e.motifTotal} du motif` : ""}</p>
         <div class="titre"><h2>Rang ${e.num}</h2><span class="cote ${e.cote}">Côté ${e.cote}</span></div>`;
@@ -153,23 +160,28 @@ service cloud.firestore {
   deuxClics($("chronoZero"), () => { compter(); seance = 0; sauvegarde.changer({ secondes: 0 }); temps(); });
   setInterval(compter, 1000);
   $("chrono").onclick = () => demarrer(!tricote);
-  addEventListener("pagehide", () => { compter(); sauvegarde.envoyer(); });
+  addEventListener("pagehide", () => { compter(); if (profil) sauvegarde.envoyer(); });
 
   /* ---------- Accueil ---------- */
   function choisirTaille() {
     const d = $("choixTaille");
     return new Promise((r) => { d.returnValue = ""; d.onclose = () => r(d.returnValue); d.showModal(); });
   }
-  $("lola").onclick = async () => {
-    $("lola").disabled = true;
-    await Promise.race([sauvegarde.prete, new Promise((r) => setTimeout(r, 4000))]);
-    $("lola").disabled = false;
+  const boutons = (actifs) => PROFILS.forEach((p) => ($(p.bouton).disabled = !actifs));
+  async function entrer(p) {
+    boutons(false);
+    await Promise.race([p.sauvegarde.prete, new Promise((r) => setTimeout(r, 4000))]);
+    boutons(true);
+    sauvegarde = p.sauvegarde;
     if (!etat().taille) { const t = await choisirTaille(); if (!t) return; if (!etat().taille) sauvegarde.changer({ taille: t }); }
     $("accueil").hidden = true; $("atelier").hidden = false; document.body.className = "";
+    profil = p; document.title = `Le tricot de ${p.nom}`;
     seance = 0; preparer(); Foret.lieu(false); demarrer(true); $("patron").focus();
-  };
+  }
+  PROFILS.forEach((p) => ($(p.bouton).onclick = () => entrer(p)));
   $("quitter").onclick = () => {
-    demarrer(false); $("atelier").hidden = true; $("accueil").hidden = false; document.body.className = "accueil"; Foret.lieu(true); $("lola").focus();
+    demarrer(false); $("atelier").hidden = true; $("accueil").hidden = false; document.body.className = "accueil"; Foret.lieu(true);
+    $(profil.bouton).focus(); profil = null; document.title = "Qui tricote ?";
   };
 
   /* ---------- Fenêtres ---------- */
